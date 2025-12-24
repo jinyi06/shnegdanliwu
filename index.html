@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    
+    <!-- 优化：添加页面描述，防止微信误判为垃圾网页 -->
+    <meta name="description" content="祝你圣诞快乐！点击查收一份专属的冬日惊喜礼物 🎄">
+    <meta name="author" content="Santa Claus">
+    
+    <!-- 优化：设置微信卡片分享的标题 -->
+    <meta property="og:title" content="🎄 有一份神秘的圣诞礼物等你拆开...">
+    <meta property="og:description" content="亲爱的，这是专门为你准备的圣诞惊喜，快来看看吧！">
+    <meta property="og:type" content="website">
+    
+    <!-- 防止微信缓存旧版本 -->
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+
+    <title>🎄 圣诞快乐</title>
+    
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 引入 GSAP -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    
+    <!-- 引入 Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <style>
+        /* --- 基础样式 --- */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+            color: #fff;
+            /* 微信专用：防止长按弹出菜单 */
+            -webkit-touch-callout: none;
+            user-select: none;
+        }
+
+        /* --- 动态背景 --- */
+        #bg-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -2;
+            background: linear-gradient(135deg, #1a472a, #2c3e50); /* 经典圣诞绿 */
+            transition: background 1.5s ease;
+        }
+
+        /* --- 粒子 Canvas --- */
+        #snow-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* --- 玻璃拟态卡片 --- */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+        }
+
+        /* --- 礼物盒容器 (用于位移) --- */
+        .gift-wrapper {
+            position: relative;
+            display: inline-block;
+            transition: transform 0.1s ease-out; /* 快速移动 */
+        }
+
+        /* --- 礼物盒本体 (用于动画) --- */
+        .gift-box-inner {
+            cursor: pointer;
+            transition: transform 0.3s ease;
+            position: relative;
+        }
+        .gift-box-inner:hover {
+            transform: scale(1.05) rotate(2deg);
+        }
+
+        /* --- 弹幕容器 --- */
+        #barrage-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 5;
+            display: none;
+        }
+        .barrage-item {
+            position: absolute;
+            white-space: nowrap;
+            color: rgba(255, 255, 255, 0.8);
+            font-weight: bold;
+            font-size: 1.2rem;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+            will-change: transform;
+        }
+
+        /* --- 嘲讽文字 --- */
+        .taunt-text {
+            position: absolute;
+            pointer-events: none;
+            color: #fbbf24; /* Amber-400 */
+            font-weight: 900;
+            font-size: 1.1rem;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+            z-index: 60;
+            white-space: nowrap;
+        }
+
+        /* --- 搞怪文字样式 --- */
+        .prank-text {
+            font-weight: 900;
+            text-shadow: 3px 3px 0px #000;
+            font-family: "Arial Black", sans-serif;
+        }
+
+        /* --- 设置面板 --- */
+        #settings-panel {
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+        }
+        .panel-hidden {
+            transform: translateY(20px);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* --- 点击指尖特效 --- */
+        .click-emoji {
+            position: absolute;
+            pointer-events: none;
+            font-size: 24px;
+            z-index: 50;
+        }
+        
+        /* 自定义滑块 */
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #ffffff;
+            margin-top: -6px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            background: rgba(255,255,255,0.3);
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col items-center justify-center relative select-none overflow-hidden">
+
+    <!-- 1. 背景层 -->
+    <div id="bg-layer"></div>
+    
+    <!-- 2. 雪花特效层 -->
+    <canvas id="snow-canvas"></canvas>
+
+    <!-- 3. 弹幕层 -->
+    <div id="barrage-container"></div>
+
+    <!-- 4. 状态指示器 -->
+    <div class="absolute bottom-6 left-6 flex items-center gap-2 opacity-80 text-xs tracking-widest uppercase pointer-events-none">
+        <div id="status-dot" class="w-2.5 h-2.5 rounded-full bg-green-400 shadow-[0_0_8px_rgba(74,222,128,0.8)]"></div>
+        <span id="status-text" class="font-bold">温馨等待中...</span>
+    </div>
+
+    <!-- 5. 设置面板 -->
+    <div class="absolute top-6 right-6 z-50 flex flex-col items-end">
+        <button id="toggle-settings" class="glass-card p-3 rounded-full hover:bg-white/20 transition-colors">
+            <i class="ph ph-sliders-horizontal text-xl"></i>
+        </button>
+
+        <div id="settings-panel" class="panel-hidden glass-card mt-3 p-5 rounded-2xl w-64 origin-top-right">
+            <h3 class="text-sm font-bold mb-4 flex items-center gap-2">
+                <i class="ph ph-magic-wand"></i> 魔法设置
+            </h3>
+            
+            <div class="mb-4">
+                <label class="text-xs text-gray-200 mb-1 block flex justify-between">
+                    <span>氛围浓度</span>
+                    <span id="snow-val">50%</span>
+                </label>
+                <input type="range" id="snow-range" min="10" max="300" value="100" class="w-full">
+            </div>
+
+            <div class="mb-4">
+                <label class="text-xs text-gray-200 mb-1 block">背景风格</label>
+                <div class="flex gap-2">
+                    <button class="color-btn w-6 h-6 rounded-full bg-green-800 border-2 border-white/50 transform transition hover:scale-110" data-color="christmas"></button>
+                    <button class="color-btn w-6 h-6 rounded-full bg-red-900 border-2 border-transparent opacity-50 transform transition hover:scale-110" data-color="warm"></button>
+                    <button class="color-btn w-6 h-6 rounded-full bg-blue-900 border-2 border-transparent opacity-50 transform transition hover:scale-110" data-color="frozen"></button>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between">
+                <label class="text-xs text-gray-200">音效 & 弹幕</label>
+                <button id="sound-toggle" class="text-xl opacity-80 hover:opacity-100 text-green-300">
+                    <i class="ph ph-speaker-high"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 6. 主要内容区域 -->
+    <main id="main-stage" class="relative z-10 w-full h-full flex flex-col items-center justify-center text-center pointer-events-none">
+        
+        <!-- 阶段 A: 初始状态 -->
+        <div id="phase-intro" class="flex flex-col items-center pointer-events-auto">
+            <h1 class="text-3xl md:text-5xl font-serif mb-2 tracking-wide drop-shadow-lg italic select-none">Merry Christmas</h1>
+            <p class="text-white/80 text-sm mb-12 font-light tracking-widest select-none">点击接收你的专属惊喜</p>
+            
+            <!-- 礼物盒 (包裹一层 Wrapper 用于瞬移) -->
+            <div id="gift-wrapper" class="gift-wrapper w-40 h-40 md:w-52 md:h-52">
+                <!-- 内部元素处理点击和动画 -->
+                <div id="gift-box" class="gift-box-inner w-full h-full">
+                    <div class="absolute inset-0 bg-gradient-to-br from-red-500 to-red-800 rounded-xl shadow-2xl flex items-center justify-center border-b-8 border-red-900">
+                        <!-- 丝带 -->
+                        <div class="absolute w-8 h-full bg-yellow-400 left-1/2 -translate-x-1/2 shadow-sm pointer-events-none"></div>
+                        <div class="absolute h-8 w-full bg-yellow-400 top-1/2 -translate-y-1/2 shadow-sm pointer-events-none"></div>
+                        <!-- 盖子 -->
+                        <div class="absolute top-0 w-[110%] h-12 bg-red-600 rounded-lg -translate-y-1/2 left-1/2 -translate-x-1/2 shadow-lg border-b-4 border-red-800 flex items-center justify-center pointer-events-none">
+                             <div class="absolute w-8 h-full bg-yellow-400"></div>
+                        </div>
+                    </div>
+                    <!-- 提示 -->
+                    <div class="absolute -bottom-12 w-full text-center animate-bounce text-sm opacity-90 pointer-events-none">
+                        <span class="bg-white/20 px-3 py-1 rounded-full backdrop-blur-sm border border-white/20">
+                            👇 点我打开
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 阶段 B: 整蛊文字 -->
+        <div id="phase-prank" class="hidden absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+            <div id="prank-content" class="flex flex-col items-center transform transition-all duration-300 px-4">
+                <!-- JS 注入内容 -->
+            </div>
+        </div>
+
+        <!-- 阶段 C: 善意收尾 -->
+        <div id="phase-final" class="hidden glass-card p-8 rounded-3xl mx-4 transform scale-90 opacity-0 border border-white/30 pointer-events-auto">
+            <div class="text-6xl mb-4 animate-pulse">🎄</div>
+            <h2 class="text-2xl font-bold mb-2">吓到了吗？哈哈</h2>
+            <div class="w-16 h-1 bg-white/50 mx-auto my-4 rounded-full"></div>
+            <p class="text-white/90 leading-relaxed mb-6">
+                其实我想说的是：<br>
+                无论礼物贵重与否<br>
+                <span class="text-yellow-300 font-bold text-lg">你就是最好的礼物</span>
+            </p>
+            <!-- 修改这里：不再使用 location.reload()，而是调用 App.resetGame() -->
+            <button onclick="App.resetGame()" class="px-8 py-3 bg-white text-red-700 rounded-full font-bold hover:bg-red-50 transition shadow-lg hover:shadow-xl transform hover:-translate-y-1">
+                再玩一次
+            </button>
+        </div>
+
+    </main>
+
+    <script>
+        /**
+         * 剧本库
+         */
+        const PrankScenarios = [
+            {
+                icon: "💸", title: "支付失败", desc: "您的银行卡余额不足以\n支付这份厚礼",
+                color: "linear-gradient(45deg, #2c3e50, #000000)"
+            },
+            {
+                icon: "🚧", title: "物流异常", desc: "驯鹿在半路迷路了\n请明年再试",
+                color: "linear-gradient(45deg, #d35400, #2c3e50)"
+            },
+            {
+                icon: "🤡", title: "惊喜空空", desc: "圣诞老人说你今年\n表现不够乖哦",
+                color: "linear-gradient(45deg, #8e44ad, #2c3e50)"
+            },
+            {
+                icon: "⚠", title: "系统崩溃", desc: "礼物文件损坏\n无法加载",
+                color: "linear-gradient(45deg, #c0392b, #2c3e50)"
+            }
+        ];
+
+        const TauntMessages = [
+            "太慢了！", "抓不到我略略略~", "就这？", "你的手速不行啊", "再快点！", "想得美！"
+        ];
+
+        const BarrageTexts = [
+            "哈哈哈被骗了吧！", "圣诞快乐鸭！", "🎁去哪里了？", "还我礼物！", 
+            "明年再来吧", "略略略~", "这什么鬼特效😂", "退钱！退钱！", 
+            "🎅：我罢工了", "别点了屏幕要碎了"
+        ];
+
+        /**
+         * 逻辑控制器
+         */
+        const App = {
+            state: 'intro',
+            dodgeCount: 0,
+            maxDodges: 3, // 最多逃跑3次
+            
+            elements: {
+                bg: document.getElementById('bg-layer'),
+                giftWrapper: document.getElementById('gift-wrapper'),
+                giftBox: document.getElementById('gift-box'),
+                phaseIntro: document.getElementById('phase-intro'),
+                phasePrank: document.getElementById('phase-prank'),
+                prankContent: document.getElementById('prank-content'),
+                phaseFinal: document.getElementById('phase-final'),
+                statusText: document.getElementById('status-text'),
+                statusDot: document.getElementById('status-dot'),
+                barrageContainer: document.getElementById('barrage-container'),
+            },
+
+            init() {
+                this.setupSnow();
+                this.setupInteractions();
+                this.setupSettings();
+                this.setupClickEffects();
+            },
+
+            // --- 新增：无缝重置游戏 ---
+            resetGame() {
+                // 1. 重置数据状态
+                this.state = 'intro';
+                this.dodgeCount = 0;
+                
+                // 2. 重置 UI 文字和状态灯
+                this.elements.statusText.innerText = "温馨等待中...";
+                this.elements.statusDot.className = "w-2.5 h-2.5 rounded-full bg-green-400 shadow-[0_0_8px_rgba(74,222,128,0.8)]";
+                
+                // 3. 重置背景和雪花
+                this.elements.bg.style.background = "linear-gradient(135deg, #1a472a, #2c3e50)";
+                this.updateSnow(100);
+
+                // 4. 动画过渡：隐藏结束页 -> 还原礼物盒 -> 显示开始页
+                const tl = gsap.timeline();
+                
+                // 4.1 隐藏结束页
+                tl.to(this.elements.phaseFinal, {
+                    scale: 0.9, opacity: 0, duration: 0.3,
+                    onComplete: () => {
+                        this.elements.phaseFinal.style.display = 'none';
+                        
+                        // 4.2 还原礼物盒的所有属性 (清除之前的位移、旋转、缩放)
+                        this.elements.giftWrapper.style.display = 'inline-block';
+                        gsap.set(this.elements.giftWrapper, { x: 0, y: 0, clearProps: "transform" });
+                        
+                        this.elements.giftBox.style.display = 'block';
+                        // 彻底清除 giftBox 上的 GSAP 动画遗留属性 (如 scale, opacity)
+                        gsap.set(this.elements.giftBox, { opacity: 1, scale: 1, rotation: 0, x: 0, y: 0, clearProps: "all" });
+
+                        // 4.3 显示开场页
+                        this.elements.phaseIntro.style.opacity = 0;
+                        gsap.to(this.elements.phaseIntro, { opacity: 1, duration: 0.5 });
+                    }
+                });
+            },
+
+            // --- 核心流程：逃跑逻辑 ---
+            attemptDodge(e) {
+                // 如果已经达到最大逃跑次数，直接允许点击（不执行逃跑）
+                if (this.dodgeCount >= this.maxDodges) return false;
+
+                // 随着次数增加，逃跑概率降低 (100% -> 80% -> 60%)
+                // 为了演示效果，我们强制前3次一定逃跑，或者设置高概率
+                const chance = 1.0; // 强制前几次一定逃跑，确保用户看到这个功能
+
+                if (Math.random() <= chance) {
+                    this.dodgeCount++;
+                    
+                    // 获取当前位置
+                    const rect = this.elements.giftWrapper.getBoundingClientRect();
+                    
+                    // 计算随机位移 (限制在一定范围内，避免跑出屏幕太远)
+                    // X轴：-150px 到 150px, Y轴：-100px 到 100px
+                    const rangeX = 150;
+                    const rangeY = 100;
+                    const moveX = (Math.random() - 0.5) * 2 * rangeX;
+                    const moveY = (Math.random() - 0.5) * 2 * rangeY;
+
+                    // 应用位移 (使用 GSAP 确保平滑)
+                    gsap.to(this.elements.giftWrapper, {
+                        x: "+=" + moveX,
+                        y: "+=" + moveY,
+                        duration: 0.2,
+                        ease: "power2.out",
+                        onComplete: () => {
+                            // 检查是否完全跑出屏幕，如果是，重置回来
+                            const newRect = this.elements.giftWrapper.getBoundingClientRect();
+                            if(newRect.right < 0 || newRect.left > window.innerWidth || newRect.bottom < 0 || newRect.top > window.innerHeight) {
+                                gsap.set(this.elements.giftWrapper, { x: 0, y: 0 });
+                            }
+                        }
+                    });
+
+                    // 显示嘲讽文字
+                    this.showTaunt(rect.left + rect.width/2, rect.top);
+                    
+                    // 阻止后续点击事件 (如果是 touchstart)
+                    if(e.type !== 'mouseover') {
+                        e.preventDefault();
+                        e.stopPropagation();
+                    }
+                    return true; // 发生了逃跑
+                }
+                return false; // 没有逃跑
+            },
+
+            showTaunt(x, y) {
+                const text = TauntMessages[Math.floor(Math.random() * TauntMessages.length)];
+                const el = document.createElement('div');
+                el.innerText = text;
+                el.className = 'taunt-text';
+                el.style.left = x + 'px';
+                el.style.top = (y - 20) + 'px';
+                document.body.appendChild(el);
+
+                gsap.to(el, {
+                    y: -50,
+                    opacity: 0,
+                    duration: 1,
+                    ease: "power1.out",
+                    onComplete: () => el.remove()
+                });
+                
+                // 更新状态文字嘲讽
+                if(this.dodgeCount < this.maxDodges) {
+                     this.elements.statusText.innerText = `努力点！(${this.dodgeCount}/${this.maxDodges}次尝试)`;
+                } else {
+                     this.elements.statusText.innerText = "好吧，这次给你点...";
+                }
+            },
+
+            // --- 核心流程：整蛊触发 ---
+            triggerPrank() {
+                if (this.state !== 'intro') return;
+                this.state = 'prank';
+
+                // 1. 随机选择剧本
+                const scenario = PrankScenarios[Math.floor(Math.random() * PrankScenarios.length)];
+                
+                // 渲染剧本
+                this.elements.prankContent.innerHTML = `
+                    <div class="text-7xl mb-4 animate-bounce">${scenario.icon}</div>
+                    <h2 class="text-4xl font-black text-yellow-400 uppercase italic prank-text mb-4 transform -rotate-2">${scenario.title}</h2>
+                    <p class="text-xl font-bold bg-black/40 px-6 py-3 rounded-lg backdrop-blur-sm border border-white/10 whitespace-pre-line leading-relaxed">
+                        ${scenario.desc}
+                    </p>
+                `;
+
+                // 更新 UI
+                this.elements.statusText.innerText = "前方高能...";
+                this.elements.statusDot.className = "w-2.5 h-2.5 rounded-full bg-red-500 animate-ping";
+
+                // 2. 动画序列
+                const tl = gsap.timeline();
+
+                // 礼物盒疯狂动作
+                tl.to(this.elements.giftWrapper, {
+                    x: 0, y: 0, duration: 0.2 // 先归位
+                })
+                .to(this.elements.giftBox, {
+                    x: "+=10", rotation: 10, duration: 0.05, repeat: 10, yoyo: true
+                })
+                .to(this.elements.giftBox, {
+                    scale: 1.5, duration: 0.3, ease: "back.in(1.7)"
+                })
+                // 爆炸切换
+                .to(this.elements.giftBox, {
+                    opacity: 0, scale: 3, duration: 0.1,
+                    onComplete: () => {
+                        this.elements.giftWrapper.style.display = 'none';
+                        this.elements.bg.style.background = scenario.color;
+                        this.shakeScreen();
+                        this.startBarrage(); // 开启弹幕
+                    }
+                })
+                // 显示整蛊内容
+                .set(this.elements.phasePrank, { display: 'flex' })
+                .from(this.elements.prankContent.children, {
+                    y: 50, opacity: 0, duration: 0.5, stagger: 0.2, ease: "elastic.out(1, 0.6)"
+                })
+                .to({}, { duration: 4.0 }) // 停留时间
+                .call(() => this.triggerFinal());
+            },
+
+            triggerFinal() {
+                this.state = 'final';
+                this.stopBarrage(); 
+                
+                // 恢复背景
+                this.elements.bg.style.background = "linear-gradient(135deg, #8b0000, #d4af37)"; 
+                
+                const tl = gsap.timeline();
+
+                tl.to(this.elements.phasePrank, {
+                    scale: 0.5, opacity: 0, duration: 0.5, ease: "back.in",
+                    onComplete: () => {
+                        this.elements.phasePrank.style.display = 'none';
+                        gsap.to(this.elements.phaseIntro, { opacity: 0, duration: 0.3 });
+                    }
+                })
+                .set(this.elements.phaseFinal, { display: 'block' })
+                .to(this.elements.phaseFinal, {
+                    scale: 1, opacity: 1, duration: 1, ease: "elastic.out(1, 0.7)"
+                });
+
+                this.elements.statusText.innerText = "圣诞快乐";
+                this.elements.statusDot.className = "w-2.5 h-2.5 rounded-full bg-yellow-400 shadow-[0_0_8px_gold]";
+                
+                this.updateSnow(200);
+            },
+
+            shakeScreen() {
+                gsap.to("body", { x: 5, y: 5, duration: 0.05, repeat: 5, yoyo: true, clearProps: "all" });
+            },
+
+            // --- 新功能: 点击特效 ---
+            setupClickEffects() {
+                document.addEventListener('click', (e) => {
+                    if (e.target.tagName === 'BUTTON' || e.target.closest('button') || e.target.closest('.gift-box-inner')) return;
+                    
+                    const emojis = ['❄️', '🎅', '🎄', '🎁', '✨', '🦌'];
+                    const count = 6;
+                    
+                    for(let i=0; i<count; i++) {
+                        const el = document.createElement('div');
+                        el.innerText = emojis[Math.floor(Math.random() * emojis.length)];
+                        el.className = 'click-emoji';
+                        el.style.left = e.clientX + 'px';
+                        el.style.top = e.clientY + 'px';
+                        document.body.appendChild(el);
+
+                        const angle = Math.random() * Math.PI * 2;
+                        const velocity = 50 + Math.random() * 50;
+                        const tx = Math.cos(angle) * velocity;
+                        const ty = Math.sin(angle) * velocity;
+
+                        gsap.to(el, {
+                            x: tx, y: ty, opacity: 0, scale: 0.5, duration: 1, ease: "power2.out",
+                            onComplete: () => el.remove()
+                        });
+                    }
+                });
+            },
+
+            // --- 弹幕系统 ---
+            barrageInterval: null,
+            startBarrage() {
+                this.elements.barrageContainer.style.display = 'block';
+                this.barrageInterval = setInterval(() => {
+                    const text = BarrageTexts[Math.floor(Math.random() * BarrageTexts.length)];
+                    const el = document.createElement('div');
+                    el.innerText = text;
+                    el.className = 'barrage-item';
+                    el.style.top = Math.random() * 80 + 10 + '%';
+                    el.style.fontSize = (Math.random() * 1 + 1) + 'rem';
+                    el.style.left = '100%';
+                    
+                    this.elements.barrageContainer.appendChild(el);
+
+                    gsap.to(el, {
+                        x: -window.innerWidth - 200,
+                        duration: Math.random() * 3 + 2,
+                        ease: "none",
+                        onComplete: () => el.remove()
+                    });
+                }, 400);
+            },
+
+            stopBarrage() {
+                clearInterval(this.barrageInterval);
+                this.elements.barrageContainer.style.display = 'none';
+                this.elements.barrageContainer.innerHTML = ''; 
+            },
+
+            // --- 交互设置 ---
+            setupInteractions() {
+                const box = this.elements.giftBox;
+
+                // 桌面端：鼠标悬停触发逃跑
+                box.addEventListener('mouseover', (e) => {
+                    if (window.matchMedia("(pointer: fine)").matches) { // 仅在有精确鼠标的设备上启用悬停逃跑
+                        this.attemptDodge(e);
+                    }
+                });
+
+                // 移动端/通用：点击时尝试触发逃跑，如果没跑掉则触发整蛊
+                box.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const dodged = this.attemptDodge(e);
+                    if (!dodged) {
+                        this.triggerPrank();
+                    }
+                });
+                
+                // 移动端：触摸开始也尝试逃跑（为了更灵敏）
+                box.addEventListener('touchstart', (e) => {
+                     // 触摸时不阻止默认，留给 click 处理 triggerPrank，
+                     // 但如果 attemptDodge 返回 true，它会阻止 click
+                     this.attemptDodge(e);
+                }, {passive: false});
+            },
+
+            setupSettings() {
+                const panel = document.getElementById('settings-panel');
+                const btn = document.getElementById('toggle-settings');
+                let isOpen = false;
+
+                const toggle = (e) => {
+                    e && e.stopPropagation();
+                    isOpen = !isOpen;
+                    if(isOpen) {
+                        panel.classList.remove('panel-hidden');
+                        btn.classList.add('bg-white/20');
+                    } else {
+                        panel.classList.add('panel-hidden');
+                        btn.classList.remove('bg-white/20');
+                    }
+                };
+
+                btn.addEventListener('click', toggle);
+                document.addEventListener('click', (e) => {
+                    if(isOpen && !panel.contains(e.target) && e.target !== btn) {
+                        toggle();
+                    }
+                });
+
+                document.getElementById('snow-range').addEventListener('input', (e) => {
+                    const val = e.target.value;
+                    document.getElementById('snow-val').innerText = Math.round((val/300)*100) + "%";
+                    this.updateSnow(parseInt(val));
+                });
+
+                document.querySelectorAll('.color-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        document.querySelectorAll('.color-btn').forEach(b => {
+                            b.classList.add('opacity-50');
+                            b.classList.replace('border-white/50', 'border-transparent');
+                        });
+                        e.target.classList.remove('opacity-50');
+                        e.target.classList.replace('border-transparent', 'border-white/50');
+                        
+                        if(this.state === 'intro') {
+                            const color = e.target.dataset.color;
+                            if(color === 'warm') this.elements.bg.style.background = "linear-gradient(135deg, #8b0000, #d4af37)";
+                            else if(color === 'frozen') this.elements.bg.style.background = "linear-gradient(135deg, #0f2027, #2c5364)";
+                            else this.elements.bg.style.background = "linear-gradient(135deg, #1a472a, #2c3e50)";
+                        }
+                    });
+                });
+            },
+
+            // --- Canvas 雪花 ---
+            setupSnow() {
+                const canvas = document.getElementById('snow-canvas');
+                const ctx = canvas.getContext('2d');
+                let width, height;
+                let particles = [];
+
+                const resize = () => {
+                    width = window.innerWidth;
+                    height = window.innerHeight;
+                    canvas.width = width;
+                    canvas.height = height;
+                };
+
+                const createParticles = (count) => {
+                    particles = [];
+                    for (let i = 0; i < count; i++) {
+                        particles.push({
+                            x: Math.random() * width,
+                            y: Math.random() * height,
+                            r: Math.random() * 3 + 1,
+                            vy: Math.random() * 1 + 0.5,
+                            osc: Math.random() * 2 * Math.PI
+                        });
+                    }
+                };
+
+                const draw = () => {
+                    ctx.clearRect(0, 0, width, height);
+                    ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
+                    ctx.beginPath();
+                    for (let i = 0; i < particles.length; i++) {
+                        const p = particles[i];
+                        ctx.moveTo(p.x, p.y);
+                        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2, true);
+                    }
+                    ctx.fill();
+                    update();
+                    requestAnimationFrame(draw);
+                };
+
+                const update = () => {
+                    for (let i = 0; i < particles.length; i++) {
+                        const p = particles[i];
+                        p.y += p.vy;
+                        p.x += Math.sin(p.osc) * 0.5;
+                        p.osc += 0.02;
+
+                        if (p.y > height) {
+                            particles[i].y = -10;
+                            particles[i].x = Math.random() * width;
+                        }
+                    }
+                };
+
+                window.addEventListener('resize', resize);
+                resize();
+                createParticles(this.snowCount);
+                draw();
+
+                this.updateSnow = (newCount) => {
+                    createParticles(newCount);
+                };
+            }
+        };
+
+        window.addEventListener('DOMContentLoaded', () => {
+            App.init();
+        });
+    </script>
+</body>
+</html>
